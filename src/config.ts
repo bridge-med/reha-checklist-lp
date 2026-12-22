@@ -1,7 +1,8 @@
 /**
  * LP 内のリンクとブランド情報の一元管理。
  *
- * - 配布の Google フォーム URL は cta.formUrl。
+ * - 配布の Google フォーム URL が確定したら、cta.formUrl を差し替える。
+ *   現状は #download にスクロールするだけ。
  * - メールや note 等の URL は brand 配下を変更すれば他箇所にも反映される。
  */
 
