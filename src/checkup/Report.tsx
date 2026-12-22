@@ -69,7 +69,7 @@ export default function Report({ state, onPlan }: { state: State; onPlan?: OnPla
   const changes = prev ? compare(prev, r) : [];
   const topIds = new Set(top3(r).map((i) => i.id));
   const order = new Map(ranked(r).map((i, n) => [i.id, n]));
-  const rest = ALL_ITEMS.filter((i) => ['no', 'part', 'unknown'].includes(r.answers[i.id]) && !topIds.has(i.id))
+  const rest = ALL_ITEMS.filter((i) => ['no', 'part', 'unknown'].includes(r.answers[i.id]) && !topIds.has(i.id) && !safety.some((s) => s.id === i.id))
     .sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
   return (
     <div className="report">
@@ -93,7 +93,7 @@ export default function Report({ state, onPlan }: { state: State; onPlan?: OnPla
 
       <h4>直す順の上位{isManual(r) ? '(手で選択)' : ''}</h4>
       <TopList round={r} prev={prev} onPlan={onPlan} />
-      {tied > 0 && <p className="meta">3位と同じ点の項目が、ほかに {tied} 件あります。「直す順」で選び直せます。</p>}
+      {tied > 0 && <p className="meta no-print">3位と同じ点の項目が、ほかに {tied} 件あります。「直す順」で選び直せます。</p>}
 
       {prev && answeredCount(r) > 0 && (
         <>
@@ -145,7 +145,7 @@ export default function Report({ state, onPlan }: { state: State; onPlan?: OnPla
       {rest.length > 0 && (
         <>
           <h4>そのほかの課題</h4>
-          <ul className="rows">
+          <ul className="rows rows-rest">
             {rest.map((i) => (
               <li key={i.id}><span className="tag">{ANSWER_LABEL[r.answers[i.id]]}</span><span>{i.q}<span className="meta area">{i.area}</span></span></li>
             ))}

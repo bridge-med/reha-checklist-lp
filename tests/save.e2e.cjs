@@ -1,8 +1,9 @@
 /**
  * 保存に失敗したときの画面の回帰テスト。`npm run build` のあと `node tests/save.e2e.cjs`。
- * Playwright の Chromium を使う(この環境に入っているものをそのまま使う)。
+ * Playwright を使う。ブラウザは環境変数 BROWSER(chromium / firefox / webkit、既定は chromium)。
  */
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const BROWSER = process.env.BROWSER || 'chromium';
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -28,7 +29,7 @@ const text = (page) => page.locator('#check').innerText();
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch();
+  const browser = await playwright[BROWSER].launch();
   const failures = [];
   const open = async (context) => {
     const page = await (context || (await browser.newContext({ viewport: { width: 390, height: 800 } }))).newPage();
@@ -115,12 +116,35 @@ const text = (page) => page.locator('#check').innerText();
     assert.ok((await text(page)).includes('1 項目に回答しました'));
   });
 
-  await run('受け取り方の説明は、メール送付や必須項目を約束せず、リンク先のない案内を置かない', async () => {
+  await run('受け取り方の説明は、必須項目を示し、メール送付を約束せず、リンク先のない案内を置かない', async () => {
     const page = await open();
     const t = await page.locator('#download').innerText();
     assert.ok(t.includes('次の画面に PDF とスプレッドシート雛形のリンクが出ます'));
-    assert.ok(!t.includes('リンクをお送りします') && !t.includes('は必須'));
+    assert.ok(t.includes('お名前・メールアドレス・所属と職種の入力が必須です'));
+    assert.ok(!t.includes('リンクをお送りします'));
     assert.equal(await page.locator('a[href*="reha-checklist-privacy"]').count(), 0);
+  });
+
+  // PDF を作れるのは Chromium だけ
+  if (BROWSER === 'chromium') await run('33項目に混ぜて答えた結果と担当・期限が、A4 1枚に印刷できる', async () => {
+    const page = await open();
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'checkup', 'items.ts'), 'utf8');
+    const ids = [...src.matchAll(/item\('([^']+)'/g)].map((m) => m[1]);
+    assert.equal(ids.length, 33);
+    const answers = Object.fromEntries(ids.map((id, n) => [id, ['yes', 'part', 'no', 'unknown'][n % 4]]));
+    const problems = ids.filter((id) => answers[id] !== 'yes');
+    const state = {
+      version: 1, history: [],
+      current: {
+        date: '2026-12-22', answers,
+        ratings: Object.fromEntries(problems.slice(0, 4).map((id) => [id, { impact: 3, ease: 3 }])),
+        plans: Object.fromEntries(problems.slice(0, 4).map((id) => [id, { owner: '架空の担当', due: '2027-01-15', value: '週3件', memo: '朝礼で確認する' }])),
+      },
+    };
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(state)]);
+    await page.reload();
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g).length, 1);
   });
 
   await browser.close();

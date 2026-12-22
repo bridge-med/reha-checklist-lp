@@ -12,7 +12,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run typecheck
 npm test         # 点検の計算・保存・入出力の回帰テスト
-npm run build && npm run test:e2e  # 保存失敗と受け取り方の説明(Playwright の Chromium)
+npm run build && npm run test:e2e  # 保存失敗、受け取り方の説明、印刷(Playwright。ブラウザは環境変数 BROWSER、既定は chromium)
 npm run build    # dist/ に静的アセットが出力
 npm run preview  # build した成果物のローカル確認
 ```
@@ -26,7 +26,7 @@ npm run preview  # build した成果物のローカル確認
 
 ## 配布フォーム
 
-フォームの URL は `src/config.ts` の `cta.formUrl`。受け取り方の説明は `src/components/DownloadSection.tsx`。必須項目やメール送付はフォーム側の設定で変わるので、ページには書かない。
+フォームの URL は `src/config.ts` の `cta.formUrl`。受け取り方の説明は `src/components/DownloadSection.tsx`。メール送付はフォーム側の設定で変わるので、ページには書かない。必須項目(お名前・メールアドレス・所属と職種、2026-12-22 に確認)は書いてあるので、フォームを変えたら直す。
 プライバシーポリシーへのリンクは、bridge-lp の `legal/reha-checklist-privacy.html` を公開してから足す。
 
 ## デプロイ
