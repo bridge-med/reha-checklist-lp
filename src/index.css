@@ -106,7 +106,7 @@
   .tag { width: 7.5em; padding: 0 2pt; line-height: 1.5; }
   .rows-rest { columns: 2; column-gap: 7mm; }
   .report .rows-rest li { gap: 5pt; padding: 1pt 0; font-size: 8.5pt; line-height: 1.3; }
-  .rows-rest .tag { width: 6.8em; font-size: 8pt; }
+  .rows-rest .tag { width: 7.4em; white-space: nowrap; font-size: 8pt; }
   .top-list > li { padding: 3pt 0; }
   .rank { font-size: 14pt; }
   .report-title { font-size: 13pt; }
