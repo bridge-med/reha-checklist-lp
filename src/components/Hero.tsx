@@ -8,8 +8,8 @@ export default function Hero() {
       <div>
         <h1 className="text-[26px] font-bold leading-snug sm:text-[32px]">リハ部門を点検して、<br />直す順を決める</h1>
         <p className="mt-4">整形外科クリニックの院長・事務長・リハ責任者向けです。</p>
-        <p className="mt-2">{ALL_ITEMS.length}項目に答えると、直す順の上位3つが、次の一歩・担当・期限つきの1枚になります。</p>
-        <p className="meta mt-3">5〜10分。登録は不要です。回答はこのブラウザの中にだけ保存します。</p>
+        <p className="mt-2">{ALL_ITEMS.length}項目に答え、気になる項目の大きさと着手のしやすさを選ぶと、直す順の上位3つが出ます。次の一歩・担当・期限つきで、印刷して渡せます。</p>
+        <p className="meta mt-3">登録は不要です。回答はこのブラウザの中にだけ保存します。</p>
         <div className="actions">
           <a href="#check" className="btn btn-main">点検を始める</a>
           <a href="#download" className="btn">PDF・スプレッドシート</a>

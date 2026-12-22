@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ALL_ITEMS, ANSWERS, ANSWER_LABEL, AREAS, EASE_LABEL, IMPACT_LABEL, answeredCount, candidates, emptyState,
-  parseState, previous, startNextRound, toCSV, toText, today, top3, type Answer, type Level, type Plan,
+  ALL_ITEMS, ANSWERS, ANSWER_LABEL, AREAS, EASE_LABEL, IMPACT_LABEL, RANK_RULE, answeredCount, canUndoNextRound, candidates, emptyState,
+  isManual, parseState, previous, safetyFirst, startNextRound, tiedOut, toCSV, toText, today, togglePick, top3, undoNextRound,
+  type Answer, type Level, type Plan, type State,
 } from './logic';
 import { useCheckup } from './useCheckup';
 import Report from './Report';
@@ -40,6 +41,9 @@ export default function Checkup() {
   const [areaIndex, setAreaIndex] = useState(0);
   const [message, setMessage] = useState('');
   const [fallbackText, setFallbackText] = useState('');
+  const [copied, setCopied] = useState('');
+  const [viewing, setViewing] = useState<number | null>(null);
+  const target = useRef('');
   const top = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   const file = useRef<HTMLInputElement>(null);
@@ -49,21 +53,51 @@ export default function Checkup() {
   const done = answeredCount(r);
   const cands = candidates(r);
   const prev = previous(state);
+  const shown: State = viewing !== null && state.history[viewing]
+    ? { version: 1, current: state.history[viewing], history: state.history.slice(0, viewing) }
+    : state;
+  const past = shown !== state;
+  const shownDone = answeredCount(shown.current);
+  const firstOpen = ALL_ITEMS.find((i) => !r.answers[i.id]);
 
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
-    top.current?.scrollIntoView();
-    top.current?.focus({ preventScroll: true });
+    // 領域の移動は見出しへ(小さい画面でも問いが見える)。手順の移動は先頭へ
+    const el = (target.current && document.getElementById(target.current)) || top.current;
+    el?.scrollIntoView();
+    el?.focus({ preventScroll: true });
   }, [step, areaIndex]);
 
-  const go = (s: number, a = areaIndex) => {
+  const go = (s: number, a = areaIndex, id = s === 0 && step === 0 ? 'area-h' : '') => {
     moved.current = true;
+    target.current = id;
     setStep(s);
     setAreaIndex(a);
     setMessage('');
+    setCopied('');
     setFallbackText('');
+    setViewing(null);
+    // 同じ領域の中の移動は描き直しが起きないので、ここで移る
+    if (s === step && a === areaIndex && id) {
+      moved.current = false;
+      const el = document.getElementById(id);
+      el?.scrollIntoView();
+      el?.focus({ preventScroll: true });
+    }
   };
+  const clearAnswer = (id: string) =>
+    update((s) => {
+      const answers = { ...s.current.answers };
+      delete answers[id];
+      return { ...s, current: { ...s.current, answers } };
+    });
+  const clearRating = (id: string) =>
+    update((s) => {
+      const ratings = { ...s.current.ratings };
+      delete ratings[id];
+      return { ...s, current: { ...s.current, ratings } };
+    });
 
   const setAnswer = (id: string, v: Answer) =>
     update((s) => ({ ...s, current: { ...s.current, date: s.current.date || today(), answers: { ...s.current.answers, [id]: v } } }));
@@ -76,14 +110,14 @@ export default function Checkup() {
     });
 
   const copy = async () => {
-    const text = toText(state);
+    const text = toText(shown);
     try {
       await navigator.clipboard.writeText(text);
       setFallbackText('');
-      setMessage('コピーしました');
+      setCopied('コピーしました');
     } catch {
       setFallbackText(text);
-      setMessage('コピーできませんでした。下の文章を選んでコピーしてください');
+      setCopied('コピーできませんでした。下の文章を選んでコピーしてください');
     }
   };
 
@@ -99,10 +133,38 @@ export default function Checkup() {
     }
   };
 
+  const card = (i: (typeof ALL_ITEMS)[number]) => {
+    const x = r.ratings[i.id] ?? {};
+    const chosen = top3(r).some((t) => t.id === i.id);
+    return (
+      <div key={i.id} className="q">
+        <p className="meta">{i.area}・{ANSWER_LABEL[r.answers[i.id]]}{prev?.ratings[i.id]?.impact && prev.ratings[i.id].ease ? `・前回:大きさ ${IMPACT_LABEL[prev.ratings[i.id].impact!]} × ${EASE_LABEL[prev.ratings[i.id].ease!]}` : ''}</p>
+        <p className="font-bold">{i.q}</p>
+        <fieldset>
+          <legend className="meta">困りごとの大きさ<span className="sr-only">({i.q})</span></legend>
+          <Choice name={`impact-${i.id}`} className="three" value={x.impact} options={([3, 2, 1] as const).map((v) => [v, IMPACT_LABEL[v]])} onChange={(v) => setRating(i.id, 'impact', v)} />
+        </fieldset>
+        <fieldset>
+          <legend className="meta">着手のしやすさ<span className="sr-only">({i.q})</span></legend>
+          <Choice name={`ease-${i.id}`} className="three" value={x.ease} options={([3, 2, 1] as const).map((v) => [v, EASE_LABEL[v]])} onChange={(v) => setRating(i.id, 'ease', v)} />
+        </fieldset>
+        {!x.impact !== !x.ease && <p className="half">あと「{x.impact ? '着手のしやすさ' : '困りごとの大きさ'}」を選ぶと順位に入ります</p>}
+        <div className="flex flex-wrap items-center gap-x-4">
+          <label className="tap cursor-pointer gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5 accent-accent" checked={chosen} disabled={!chosen && top3(r).length >= 3}
+              onChange={() => update((s) => ({ ...s, current: togglePick(s.current, i.id) }))} />
+            上位に入れる<span className="sr-only">({i.q})</span>
+          </label>
+          {(x.impact || x.ease) && <button type="button" className="undo" onClick={() => clearRating(i.id)}>評価を取り消す<span className="sr-only">({i.q})</span></button>}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <section id="check" aria-labelledby="check-h" className="wrap scroll-mt-4 pb-16">
       <div className="print-only">
-        {done > 0 || state.history.length > 0 ? <Report state={state} /> : <p>点検の回答は、まだありません。</p>}
+        {shownDone > 0 || shown.history.length > 0 ? <Report state={shown} /> : <p>点検の回答は、まだありません。</p>}
       </div>
 
       <div className="no-print" ref={top} tabIndex={-1}>
@@ -135,13 +197,17 @@ export default function Checkup() {
               </button>
             ))}
           </nav>
-          <h3 className="h3">{area.name}</h3>
+          {firstOpen && done > 0 && (
+            <button type="button" className="btn mt-3" onClick={() => go(0, AREAS.findIndex((x) => x.id === firstOpen.areaId), `q-${firstOpen.id}`)}>最初の未回答へ</button>
+          )}
+          <h3 className="h3" id="area-h" tabIndex={-1}>{area.name}</h3>
           {area.items.map((i) => (
-            <fieldset key={i.id} className="q">
+            <fieldset key={i.id} id={`q-${i.id}`} tabIndex={-1} className="q">
               <legend>{i.q}</legend>
               <p className="meta">見る資料・数字:{i.look}</p>
               {prev?.answers[i.id] && <p className="meta">前回の回答:{ANSWER_LABEL[prev.answers[i.id]]}</p>}
               <Choice name={i.id} className="five" value={r.answers[i.id]} options={ANSWERS.map((a) => [a, ANSWER_LABEL[a]])} onChange={(v) => setAnswer(i.id, v)} />
+              {r.answers[i.id] && <button type="button" className="undo" onClick={() => clearAnswer(i.id)}>回答を取り消す<span className="sr-only">({i.q})</span></button>}
             </fieldset>
           ))}
           <div className="actions">
@@ -156,27 +222,32 @@ export default function Checkup() {
       {step === 1 && (
         <div className="no-print">
           <p className="note">
-            「できていない」「一部」「わからない」の項目が並びます。気になる項目だけ、困りごとの大きさ(大きい3・中くらい2・小さい1)と着手のしやすさ(すぐできる3・少し準備2・時間がかかる1)を選んでください。
-            掛け算の大きい順に、上位3つを出します。同じなら困りごとの大きい方、次に「できていない」を先にします。順番を並べるための目安で、点数そのものに意味はありません。
+            「できていない」「わからない」の中から、気になるものを3つほど選んで、困りごとの大きさと着手のしやすさを付けてください。全部に付けなくても上位が出ます。
           </p>
-          <p className="now" role="status">
-            {top3(r).length ? <>いまの上位:{top3(r).map((i, n) => <span key={i.id}>{n + 1}. {i.q}</span>)}</> : 'まだ選んでいません'}
-          </p>
-          {!cands.length && <p className="note">対象の項目はありません。先に点検に答えてください。</p>}
-          {cands.map((i) => (
-            <div key={i.id} className="q">
-              <p className="meta">{i.area}・{ANSWER_LABEL[r.answers[i.id]]}</p>
-              <p className="font-bold">{i.q}</p>
-              <fieldset>
-                <legend className="meta">困りごとの大きさ<span className="sr-only">({i.q})</span></legend>
-                <Choice name={`impact-${i.id}`} className="three" value={r.ratings[i.id]?.impact} options={([3, 2, 1] as const).map((v) => [v, IMPACT_LABEL[v]])} onChange={(v) => setRating(i.id, 'impact', v)} />
-              </fieldset>
-              <fieldset>
-                <legend className="meta">着手のしやすさ<span className="sr-only">({i.q})</span></legend>
-                <Choice name={`ease-${i.id}`} className="three" value={r.ratings[i.id]?.ease} options={([3, 2, 1] as const).map((v) => [v, EASE_LABEL[v]])} onChange={(v) => setRating(i.id, 'ease', v)} />
-              </fieldset>
+          <p className="note">順の決め方:{RANK_RULE}。点数は順番を並べるための目安です。「上位に入れる」で手で選び直せます。</p>
+          {safetyFirst(r).length > 0 && (
+            <div className="alert">
+              <p className="font-bold">先に確かめる(安全)</p>
+              <ul>{safetyFirst(r).map((i) => <li key={i.id}>{i.q}</li>)}</ul>
             </div>
-          ))}
+          )}
+          <div className="now" role="status">
+            {top3(r).length ? <>{isManual(r) ? 'いまの上位(手で選択):' : 'いまの上位:'}{top3(r).map((i, n) => <span key={i.id}>{n + 1}. {i.q}</span>)}</> : 'まだ選んでいません'}
+            {tiedOut(r) > 0 && <span>3位と同じ点がほかに {tiedOut(r)} 件</span>}
+          </div>
+          {isManual(r) && <button type="button" className="btn mt-3" onClick={() => update((s) => ({ ...s, current: { ...s.current, picks: undefined } }))}>自動の順に戻す</button>}
+          {!cands.length && (
+            <p className="note">
+              {!done ? '先に点検に答えてください。' : firstOpen ? `回答した項目に課題はありません。未回答が ${ALL_ITEMS.length - done} 項目あります。` : '「一部」「できていない」「わからない」の項目はありません。'}
+            </p>
+          )}
+          {cands.filter((i) => r.answers[i.id] !== 'part').map(card)}
+          {cands.some((i) => r.answers[i.id] === 'part') && (
+            <details className="mt-3" open={cands.every((i) => r.answers[i.id] === 'part') || undefined}>
+              <summary className="tap cursor-pointer font-bold underline underline-offset-4">「一部」の項目も見る({cands.filter((i) => r.answers[i.id] === 'part').length}件)</summary>
+              {cands.filter((i) => r.answers[i.id] === 'part').map(card)}
+            </details>
+          )}
           <div className="actions">
             <button type="button" className="btn" onClick={() => go(0)}>点検に戻る</button>
             <button type="button" className="btn btn-main" onClick={() => go(2)}>まとめを見る</button>
@@ -188,23 +259,38 @@ export default function Checkup() {
         <>
           <div className="no-print">
             <p className="note">院長・事務長へ渡せる形です。担当と期限を入れて、印刷かコピーをしてください。印刷の画面で「PDF に保存」も選べます。</p>
-            <label className="meta date">点検日<input type="date" className="field" value={r.date} onChange={(e) => update((s) => ({ ...s, current: { ...s.current, date: e.target.value } }))} /></label>
+            {state.history.length > 0 && (
+              <label className="meta date">表示する回
+                <select className="field" value={past ? viewing! : ''} onChange={(e) => { setViewing(e.target.value === '' ? null : Number(e.target.value)); setCopied(''); setFallbackText(''); }}>
+                  <option value="">今回</option>
+                  {state.history.map((h, i) => <option key={i} value={i}>{h.date || '日付なし'}の点検</option>).reverse()}
+                </select>
+              </label>
+            )}
+            {!past && <label className="meta date">点検日<input type="date" className="field" value={r.date} onChange={(e) => update((s) => ({ ...s, current: { ...s.current, date: e.target.value } }))} /></label>}
             <div className="actions">
-              <button type="button" className="btn btn-main" disabled={!done} onClick={() => window.print()}>印刷する</button>
-              <button type="button" className="btn" disabled={!done} onClick={copy}>文章をコピー</button>
-              <button type="button" className="btn" disabled={!done} onClick={() => download(`reha-checklist-${r.date || today()}.csv`, toCSV(state), 'text/csv')}>CSV を保存</button>
+              <button type="button" className="btn btn-main" disabled={!shownDone} onClick={() => window.print()}>印刷する</button>
+              <button type="button" className="btn" disabled={!shownDone} onClick={copy}>文章をコピー</button>
+              <button type="button" className="btn" disabled={!shownDone} onClick={() => download(`reha-checklist-${shown.current.date || today()}.csv`, toCSV(shown), 'text/csv')}>CSV を保存</button>
             </div>
+            <p className="status" role="status">{copied}</p>
+            {fallbackText && <textarea className="field h-48 w-full" readOnly value={fallbackText} aria-label="コピーする文章" onFocus={(e) => e.target.select()} />}
           </div>
-          <div className="sheet no-print"><Report state={state} onPlan={setPlan} /></div>
-          <div className="next no-print">
-            <h3 className="h3">次の点検</h3>
-            <p className="note">1〜3か月後に答え直すと、前回と並べて変わった項目が分かります。始めると今回の回答は前回として残り、大きさ・しやすさと担当・期限は引き継ぎます。</p>
-            <button type="button" className="btn" disabled={!done} onClick={() => {
-              if (!window.confirm('今回の回答を前回として残し、次の点検を始めます。よろしいですか')) return;
-              update((s) => startNextRound(s));
-              go(0, 0);
-            }}>今回を記録して、次の点検を始める</button>
-          </div>
+          <div className="sheet no-print"><Report state={shown} onPlan={past ? undefined : setPlan} /></div>
+          {!past && (
+            <div className="next no-print">
+              <h3 className="h3">次の点検</h3>
+              <p className="note">1〜3か月後に答え直すと、前回と並べて変わった項目が分かります。始めると今回の内容は前回として残り、引き継ぐのは担当だけです。前回のいまの値・期限・メモは「前回」として表示します。</p>
+              <div className="actions">
+                <button type="button" className="btn" disabled={!done} onClick={() => {
+                  if (!window.confirm('今回の回答を前回として残し、次の点検を始めます。よろしいですか')) return;
+                  update((s) => startNextRound(s));
+                  go(0, 0);
+                }}>今回を記録して、次の点検を始める</button>
+                {canUndoNextRound(state) && <button type="button" className="btn" onClick={() => update(undoNextRound)}>次の点検を始めたのを取り消す</button>}
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -221,7 +307,6 @@ export default function Checkup() {
           }}>すべて消す</button>
         </div>
         <p className="status" role="status">{message}</p>
-        {fallbackText && <textarea className="field h-48 w-full" readOnly value={fallbackText} aria-label="コピーする文章" onFocus={(e) => e.target.select()} />}
       </div>
     </section>
   );

@@ -20,7 +20,7 @@ export default function DownloadSection() {
           <dt>PDF</dt><dd>チェックリスト本編(A4、解説と書き込み欄)</dd>
           <dt>スプレッドシート</dt><dd>{sheets.join('、')}など、全7シート</dd>
           <dt>受け取り方</dt>
-          <dd>Google フォームに入力します(お名前・メールアドレス・所属と職種は必須)。入力いただいたメールアドレス宛に、リンクをお送りします。</dd>
+          <dd>Google フォームに入力します(お名前・メールアドレス・所属と職種は必須)。入力いただいたメールアドレス宛に、リンクをお送りします。送信後の確認画面にもリンクが出ます。</dd>
         </dl>
         <details className="mt-4 max-w-2xl">
           <summary className="tap cursor-pointer underline underline-offset-4">扱う KPI 18個を見る</summary>
