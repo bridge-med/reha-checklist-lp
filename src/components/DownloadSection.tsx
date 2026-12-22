@@ -17,10 +17,15 @@ export default function DownloadSection() {
           数字を日々記録するための、PDF と Google スプレッドシート雛形を無料で配布しています。上の点検とは別の資料です。
         </p>
         <dl className="facts mt-5 max-w-2xl">
-          <dt>PDF</dt><dd>チェックリスト本編(A4、解説と書き込み欄)</dd>
+          <dt>PDF</dt><dd>チェックリスト本編(A4・21ページ、KPI の解説と確認欄)</dd>
           <dt>スプレッドシート</dt><dd>{sheets.join('、')}など、全7シート</dd>
           <dt>受け取り方</dt>
-          <dd>Google フォームに入力します(お名前・メールアドレス・所属と職種は必須)。入力いただいたメールアドレス宛に、リンクをお送りします。送信後の確認画面にもリンクが出ます。</dd>
+          <dd>
+            Google フォームを送信すると、次の画面に PDF とスプレッドシート雛形のリンクが出ます。メールを待たず、その画面で開いて保存してください。
+            フォームの質問と、どれが必須かは、フォームの画面に表示されます。
+          </dd>
+          <dt>開くとき</dt>
+          <dd>PDF はそのまま開けます。スプレッドシートを自分の Google ドライブにコピーするには、Google アカウントのログインが必要です。</dd>
         </dl>
         <details className="mt-4 max-w-2xl">
           <summary className="tap cursor-pointer underline underline-offset-4">扱う KPI 18個を見る</summary>
