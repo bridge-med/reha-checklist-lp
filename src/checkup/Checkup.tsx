@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ALL_ITEMS, ANSWERS, ANSWER_LABEL, AREAS, EASE_LABEL, IMPACT_LABEL, RANK_RULE, answeredCount, canUndoNextRound, candidates, emptyState,
+  ALL_ITEMS, ANSWERS, ANSWER_LABEL, AREAS, EASE_LABEL, IMPACT_LABEL, RANK_RULE, answeredCount, canUndoNextRound, candidates,
   isManual, parseState, previous, safetyFirst, startNextRound, tiedOut, toCSV, toText, today, togglePick, top3, undoNextRound,
   type Answer, type Level, type Plan, type State,
 } from './logic';
@@ -36,10 +36,11 @@ function Choice<T extends string | number>({ name, value, options, onChange, cla
 }
 
 export default function Checkup() {
-  const { state, broken, saveError, update, replace } = useCheckup();
+  const { state, broken, saveError, conflict, update, retry, replace, erase } = useCheckup();
   const [step, setStep] = useState(0);
   const [areaIndex, setAreaIndex] = useState(0);
   const [message, setMessage] = useState('');
+  const [retried, setRetried] = useState('');
   const [fallbackText, setFallbackText] = useState('');
   const [copied, setCopied] = useState('');
   const [viewing, setViewing] = useState<number | null>(null);
@@ -60,6 +61,18 @@ export default function Checkup() {
   const shownDone = answeredCount(shown.current);
   const firstOpen = ALL_ITEMS.find((i) => !r.answers[i.id]);
 
+  // 保存できていない入力があるまま閉じると消えるので、確認を出す
+  const unsaved = (saveError || conflict === true || broken !== null) && done > 0;
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
@@ -75,6 +88,7 @@ export default function Checkup() {
     setStep(s);
     setAreaIndex(a);
     setMessage('');
+    setRetried('');
     setCopied('');
     setFallbackText('');
     setViewing(null);
@@ -125,9 +139,13 @@ export default function Checkup() {
     if (!f) return;
     try {
       const next = parseState(await f.text());
-      if ((done || state.history.length || broken !== null) && !window.confirm('いまの内容を、読み込むファイルの内容に置き換えます。よろしいですか')) return;
-      replace(next);
-      setMessage('読み込みました');
+      const lost = broken !== null ? '読めなかった元のデータは消えます。残すときは、先に「元のデータを保存する」を押してください。' : '';
+      if ((done || state.history.length || broken !== null) && !window.confirm(`${lost}いまの内容を、読み込むファイルの内容に置き換えます。よろしいですか`)) return;
+      setMessage({
+        saved: '読み込みました',
+        memory: '画面に読み込みました。このブラウザには保存できていません',
+        failed: '保存できなかったので、読み込んでいません。いまの内容と保存されている内容は変えていません',
+      }[replace(next)]);
     } catch (e) {
       setMessage(`読み込めませんでした。${e instanceof Error ? e.message : ''}。いまの内容は変えていません`);
     }
@@ -181,12 +199,10 @@ export default function Checkup() {
           <p>このブラウザに保存されている点検のデータを読めませんでした。元のデータは残しています。いまの入力は保存されません。</p>
           <div className="actions">
             <button type="button" className="btn" onClick={() => download('reha-checklist-元データ.txt', broken, 'text/plain')}>元のデータを保存する</button>
-            <button type="button" className="btn" onClick={() => { if (window.confirm('元のデータを消して、最初から始めます。よろしいですか')) replace(emptyState()); }}>消して始める</button>
+            <button type="button" className="btn" onClick={() => { if (window.confirm('元のデータを消して、最初から始めます。よろしいですか') && erase() === 'failed') setMessage('元のデータを消せませんでした'); }}>消して始める</button>
           </div>
         </div>
       )}
-      {saveError && <p className="alert no-print" role="alert">このブラウザに保存できません。閉じると入力が消えるので、ファイルに書き出してください。</p>}
-
       {step === 0 && (
         <div className="no-print">
           <p className="note">{ALL_ITEMS.length}項目のうち {done} 項目に回答しました。分からないものは「わからない」で進めます。{prev && ` 前回は ${prev.date} です。`}</p>
@@ -294,6 +310,22 @@ export default function Checkup() {
         </>
       )}
 
+      {(saveError || conflict) && (
+        <div className="savebar no-print" role="alert">
+          <p className="font-bold">{conflict ? '保存できていない入力があり、別のタブでも内容が変わりました' : 'このブラウザに保存できていません'}</p>
+          <p>閉じると入力が消えます。空き容量を確かめて保存し直すか、書き出してください。</p>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => {
+              if (conflict && !window.confirm('別のタブで保存した内容を、この画面の内容で置き換えます。よろしいですか')) return;
+              setRetried(retry() ? '保存しました' : '保存できませんでした');
+            }}>保存し直す</button>
+            <button type="button" className="btn" onClick={() => download(`reha-checklist-${today()}.json`, JSON.stringify(state, null, 2), 'application/json')}>書き出す</button>
+          </div>
+          {retried === '保存できませんでした' && <p>{retried}</p>}
+        </div>
+      )}
+      {retried === '保存しました' && !saveError && !conflict && <p className="status no-print" role="status">{retried}</p>}
+
       <div className="data no-print">
         <p className="note">回答はこのブラウザの中にだけ保存し、送信しません。患者さんの氏名などの個人情報は書かないでください。端末を変えるときやブラウザのデータを消す前は、ファイルに書き出してください。</p>
         <div className="actions">
@@ -302,8 +334,9 @@ export default function Checkup() {
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
           <button type="button" className="btn" disabled={!done && !state.history.length} onClick={() => {
             if (!window.confirm('これまでの点検をすべて消します。元に戻せません。よろしいですか')) return;
-            replace(emptyState());
-            go(0, 0);
+            const outcome = erase();
+            if (outcome !== 'failed') go(0, 0);
+            setMessage({ saved: 'すべて消しました', memory: '画面から消しました。このブラウザの保存は使えていません', failed: '消せませんでした。内容は残っています' }[outcome]);
           }}>すべて消す</button>
         </div>
         <p className="status" role="status">{message}</p>

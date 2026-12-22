@@ -1,0 +1,129 @@
+/**
+ * 保存に失敗したときの画面の回帰テスト。`npm run build` のあと `node tests/save.e2e.cjs`。
+ * Playwright の Chromium を使う(この環境に入っているものをそのまま使う)。
+ */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DIST = process.env.DIST || path.join(__dirname, '..', 'dist');
+const KEY = 'reha-checklist:v1';
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg' };
+const server = http.createServer((req, res) => {
+  const file = path.join(DIST, new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html'));
+  fs.readFile(file, (err, body) => {
+    res.writeHead(err ? 404 : 200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(err ? '' : body);
+  });
+});
+
+const failWrites = () => { Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); }; };
+const file = (answers) => ({ name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, history: [], current: { date: '2026-01-01', answers } })) });
+const answer = (page, id) => page.locator(`#q-${id} label`, { hasText: 'できていない' }).click();
+const stored = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
+const text = (page) => page.locator('#check').innerText();
+
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const failures = [];
+  const open = async (context) => {
+    const page = await (context || (await browser.newContext({ viewport: { width: 390, height: 800 } }))).newPage();
+    page.on('dialog', (d) => d.accept());
+    page.on('pageerror', (e) => failures.push(`pageerror: ${e.message}`));
+    await page.goto(url);
+    return page;
+  };
+  const run = async (name, fn) => {
+    try { await fn(); console.log(`ok   ${name}`); } catch (e) { failures.push(name); console.log(`FAIL ${name}\n     ${e.message.split('\n')[0]}`); }
+  };
+
+  await run('途中で保存に失敗したら、画面の下に出し続け、直ったら保存し直せる', async () => {
+    const page = await open();
+    await answer(page, 'slot-1');
+    await page.evaluate(() => { window.__set = Storage.prototype.setItem; });
+    await page.evaluate(failWrites);
+    await answer(page, 'slot-2');
+    const bar = page.locator('.savebar');
+    await bar.waitFor({ timeout: 2000 });
+    const box = await bar.boundingBox();
+    assert.ok(box.y < 800 && box.y + box.height <= 801, '画面内に見えていない');
+    assert.equal(await page.locator('#q-slot-2 input:checked').count(), 1);
+    await page.evaluate(() => { Storage.prototype.setItem = window.__set; });
+    await page.getByRole('button', { name: '保存し直す' }).click();
+    assert.equal(JSON.parse(await stored(page)).current.answers['slot-2'], 'no');
+    assert.equal(await bar.count(), 0);
+  });
+
+  await run('保存できないときの読み込みは、成功と言わず、内容も変えない', async () => {
+    const page = await open();
+    await answer(page, 'slot-1');
+    const before = await stored(page);
+    await page.evaluate(failWrites);
+    await page.setInputFiles('input[type=file]', file({ 'unit-1': 'no' }));
+    await page.waitForTimeout(300);
+    const t = await text(page);
+    assert.ok(!/(^|\n)読み込みました/.test(t), '成功の表示が出た');
+    assert.ok(t.includes('読み込んでいません'));
+    assert.equal(await page.locator('#q-slot-1 input:checked').count(), 1);
+    assert.equal(await stored(page), before);
+  });
+
+  await run('容量が足りなくても、すべて消すは保存まで消える', async () => {
+    const page = await open();
+    await answer(page, 'slot-1');
+    await page.evaluate(failWrites);
+    await page.getByRole('button', { name: 'すべて消す' }).click();
+    assert.equal(await stored(page), null);
+    assert.ok((await text(page)).includes('すべて消しました'));
+  });
+
+  await run('消せないときは、画面も保存も残し、消えたと言わない', async () => {
+    const page = await open();
+    await answer(page, 'slot-1');
+    await page.evaluate(() => { Storage.prototype.removeItem = () => { throw new DOMException('denied', 'SecurityError'); }; });
+    await page.getByRole('button', { name: 'すべて消す' }).click();
+    assert.ok((await text(page)).includes('消せませんでした'));
+    assert.equal(await page.locator('#q-slot-1 input:checked').count(), 1);
+    assert.ok(await stored(page));
+  });
+
+  await run('保存できていない入力は、別のタブの保存で画面から消えない', async () => {
+    const context = await browser.newContext();
+    const a = await open(context);
+    const b = await open(context);
+    await a.evaluate(failWrites);
+    await answer(a, 'slot-1');
+    await answer(b, 'slot-2');
+    await a.waitForTimeout(300);
+    assert.equal(await a.locator('#q-slot-1 input:checked').count(), 1, '入力が消えた');
+    assert.ok((await text(a)).includes('別のタブでも内容が変わりました'));
+  });
+
+  await run('localStorage に触れない環境でも点検でき、読み込みは画面だけと伝える', async () => {
+    const context = await browser.newContext();
+    await context.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); });
+    const page = await open(context);
+    await answer(page, 'slot-1');
+    assert.equal(await page.locator('.savebar').count(), 1);
+    await page.setInputFiles('input[type=file]', file({ 'unit-1': 'no' }));
+    await page.waitForTimeout(300);
+    assert.ok((await text(page)).includes('このブラウザには保存できていません'));
+    assert.ok((await text(page)).includes('1 項目に回答しました'));
+  });
+
+  await run('受け取り方の説明は、メール送付や必須項目を約束せず、リンク先のない案内を置かない', async () => {
+    const page = await open();
+    const t = await page.locator('#download').innerText();
+    assert.ok(t.includes('次の画面に PDF とスプレッドシート雛形のリンクが出ます'));
+    assert.ok(!t.includes('リンクをお送りします') && !t.includes('は必須'));
+    assert.equal(await page.locator('a[href*="reha-checklist-privacy"]').count(), 0);
+  });
+
+  await browser.close();
+  server.close();
+  if (failures.length) { console.log(`\n失敗 ${failures.length}`); process.exit(1); }
+})();

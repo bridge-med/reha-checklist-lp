@@ -61,7 +61,7 @@
   .top-list { @apply grid; }
   .top-list > li { @apply flex gap-3 border-b border-line py-3 last:border-b-0; }
   .rank { @apply w-5 flex-none text-2xl font-bold leading-none text-accent; }
-  .facts { @apply mt-1 grid grid-cols-1 gap-x-3 text-sm sm:grid-cols-[9em_1fr]; }
+  .facts { @apply mt-1 grid grid-cols-1 gap-x-3 text-sm sm:grid-cols-[minmax(0,min(9em,35%))_minmax(0,1fr)]; }
   .facts dt { @apply text-sub; }
   .facts dd { @apply mb-1 sm:mb-0; }
   .plan { @apply mt-3 grid gap-2 sm:grid-cols-2; }
@@ -83,6 +83,11 @@
   .data { @apply mt-10 border-t border-line pt-2; }
   .status { @apply mt-2 min-h-[1.5em] text-sm font-bold; }
   .alert { @apply mt-4 rounded border-2 border-warn p-3 text-sm; }
+  /* 保存できないことは、どこを操作していても見えるようにする */
+  .savebar { @apply sticky bottom-0 z-20 mt-4 max-h-[50vh] overflow-y-auto rounded border-2 border-warn bg-white p-3 text-sm; }
+  .savebar .actions { @apply mt-2; }
+  .savebar .btn { @apply px-3; }
+  :root:has(.savebar) { scroll-padding-bottom: 14rem; }
 }
 
 .print-only { display: none; }
