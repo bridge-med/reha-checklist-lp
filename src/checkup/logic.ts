@@ -20,7 +20,8 @@ export interface Round {
   /** 手で選んだ上位(項目の id)。無ければ自動の順 */
   picks?: string[];
 }
-export interface State { version: 1; current: Round; history: Round[] }
+/** org・by は報告の頭に載せる施設・部門と点検した人(任意) */
+export interface State { version: 1; current: Round; history: Round[]; org?: string; by?: string }
 
 export const emptyRound = (): Round => ({ date: '', answers: {}, ratings: {}, plans: {} });
 export const emptyState = (): State => ({ version: VERSION, current: emptyRound(), history: [] });
@@ -144,8 +145,15 @@ export function parseState(text: string): State {
   if (!isObj(v) || typeof v.version !== 'number') throw new Error('この点検のデータではありません');
   if (v.version !== VERSION) throw new Error('新しい版で保存されたデータです');
   if (!Array.isArray(v.history)) throw new Error('この点検のデータではありません');
-  return { version: VERSION, current: readRound(v.current), history: v.history.map(readRound) };
+  return { version: VERSION, current: readRound(v.current), history: v.history.map(readRound), ...(str(v.org) && { org: str(v.org) }), ...(str(v.by) && { by: str(v.by) }) };
 }
+
+/** 紙と文章に出す日付。2026-12-22 → 2026/12/22(火) */
+export function jpDate(d: string): string {
+  const [y, m, n] = d.split('-').map(Number);
+  return y && m && n ? `${y}/${m}/${n}(${'日月火水木金土'[new Date(y, m - 1, n).getDay()]})` : '';
+}
+export const planLine = (p: Plan) => `担当:${p.owner || '未定'}／期限:${jpDate(p.due) || '未定'}`;
 
 const planOf = (r: Round, id: string) => r.plans[id] ?? emptyPlan();
 
@@ -161,7 +169,7 @@ export function toCSV(s: State): string {
   const r = s.current;
   const rank = new Map(top3(r).map((i, n) => [i.id, n + 1]));
   if (!isManual(r)) ranked(r).forEach((i, n) => rank.set(i.id, n + 1));
-  const head = ['点検日', '領域', '確かめる問い', '回答', '前回の回答', '困りごとの大きさ', '着手のしやすさ', '直す順', '次の一歩', '確かめる数字', '担当', '期限', 'いまの値', '前回の値', 'メモ'];
+  const head = ['点検日', '領域', '確かめる問い', '回答', '前回の回答', '困りごとの大きさ', '着手のしやすさ', '直す順', '次の一歩', '確かめる数字', '担当', '期限', 'いまの値', '前回の値', 'メモ', '施設・部門', '点検した人'];
   const rows = ALL_ITEMS.map((i) => {
     const a = r.answers[i.id];
     const p = planOf(r, i.id);
@@ -170,7 +178,7 @@ export function toCSV(s: State): string {
     const b = prev?.answers[i.id];
     return [r.date, i.area, i.q, a ? ANSWER_LABEL[a] : '未回答', b ? ANSWER_LABEL[b] : '',
       c && x.impact ? IMPACT_LABEL[x.impact] : '', c && x.ease ? EASE_LABEL[x.ease] : '', rank.get(i.id) ?? '',
-      c ? i.next : '', c ? i.measure : '', p.owner, p.due, p.value, prev?.plans[i.id]?.value ?? '', p.memo];
+      c ? i.next : '', c ? i.measure : '', p.owner, p.due, p.value, prev?.plans[i.id]?.value ?? '', p.memo, s.org ?? '', s.by ?? ''];
   });
   return '\ufeff' + [head, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
@@ -179,7 +187,7 @@ export function toCSV(s: State): string {
 export function previousNote(prev: Round | undefined, id: string): string {
   const p = prev?.plans[id];
   if (!p) return '';
-  return [p.value && `いまの値 ${p.value}`, p.due && `期限 ${p.due}`, p.memo && `メモ ${p.memo}`].filter(Boolean).join('／');
+  return [p.value && `いまの値 ${p.value}`, p.due && `期限 ${jpDate(p.due)}`, p.memo && `メモ ${p.memo}`].filter(Boolean).join('／');
 }
 
 export const countLine = (r: Round) => {
@@ -191,9 +199,9 @@ export function toText(s: State): string {
   const r = s.current;
   const prev = previous(s);
   const none = counts(r).none;
-  const out = [...(none ? [`途中の点検(未回答 ${none})`] : []), `リハ部門の点検(点検日 ${r.date || '未入力'})`, countLine(r)];
+  const out = [...(none ? [`途中の点検(未回答 ${none})`] : []), `リハ部門の点検(点検日 ${jpDate(r.date) || '未入力'})`, ...(s.org ? [`施設・部門:${s.org}`] : []), ...(s.by ? [`点検した人:${s.by}`] : []), countLine(r)];
   const safety = safetyFirst(r);
-  if (safety.length) out.push('', '■ 先に確かめる(安全)', ...safety.map((i) => `・${i.q}(${ANSWER_LABEL[r.answers[i.id]]}) 次の一歩:${i.next} / 相談先:${i.who}`));
+  if (safety.length) out.push('', '■ 先に確かめる(安全)', ...safety.map((i) => `・${i.q}(${ANSWER_LABEL[r.answers[i.id]]}) 次の一歩:${i.next} / 相談先:${i.who} / ${planLine(planOf(r, i.id))}`));
   const top = top3(r);
   out.push('', '■ 直す順の上位', isManual(r) ? '上位は手で選んだものです' : `順の決め方:${RANK_RULE}`);
   if (tiedOut(r)) out.push(`3位と同じ点の項目が、ほかに ${tiedOut(r)} 件あります`);
@@ -202,7 +210,7 @@ export function toText(s: State): string {
     const p = planOf(r, i.id);
     out.push(`${n + 1}. ${i.area}:${i.q}(${ANSWER_LABEL[r.answers[i.id]]})`,
       `   次の一歩:${i.next}`, `   確かめる数字:${i.measure}${p.value ? `(いまの値 ${p.value})` : ''}`,
-      `   相談先:${i.who}`, `   担当:${p.owner || '未定'} / 期限:${p.due || '未定'}`);
+      `   相談先:${i.who}`, `   ${planLine(p)}`);
     if (p.memo) out.push(`   メモ:${p.memo}`);
     if (previousNote(prev, i.id)) out.push(`   前回:${previousNote(prev, i.id)}`);
   });
@@ -212,7 +220,7 @@ export function toText(s: State): string {
   }
   if (prev && answeredCount(r)) {
     const ch = compare(prev, r);
-    out.push('', `■ 前回(${prev.date})から変わった項目`);
+    out.push('', `■ 前回(${jpDate(prev.date)})から変わった項目`);
     if (!ch.length) out.push('両方で答えた項目に、変化はありません');
     out.push(...ch.map((c) => `・${c.area}:${c.q} ${ANSWER_LABEL[c.from!]} → ${ANSWER_LABEL[c.to!]}`));
   }

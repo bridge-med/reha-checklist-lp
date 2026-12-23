@@ -68,6 +68,9 @@
   .plan label, .date { @apply flex min-w-0 flex-col; }
   .date { @apply mt-3 max-w-[14rem]; }
   .plan-text { @apply mt-1 text-sm; }
+  .rows .plan-text { display: block; }
+  .heading { @apply mb-3 grid gap-3 sm:grid-cols-3; }
+  .report-by { @apply flex flex-wrap gap-x-6 text-sm; }
   .rows li { @apply flex gap-3 border-b border-line py-2 text-sm; }
   .tag { @apply h-fit w-[6.5em] flex-none rounded border border-edge text-center text-xs leading-6; }
   .tag-better { @apply border-accent bg-accent text-white; }
@@ -103,6 +106,8 @@
   .facts dd { margin: 0; }
   .rows li { padding: 1.5pt 0; }
   .rows .area { display: inline; margin-left: 6pt; }
+  .report .rows .plan-text { display: inline !important; margin: 0 0 0 6pt; font-weight: 700; }
+  .report-by { font-size: 9pt; }
   .tag { width: 7.5em; padding: 0 2pt; line-height: 1.5; }
   .rows-rest { columns: 2; column-gap: 7mm; }
   .report .rows-rest li { gap: 5pt; padding: 1pt 0; font-size: 8.5pt; line-height: 1.3; }

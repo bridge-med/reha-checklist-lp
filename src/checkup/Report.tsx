@@ -1,6 +1,6 @@
 import {
   ANSWER_LABEL, EASE_LABEL, IMPACT_LABEL, ALL_ITEMS, AREAS, answeredCount, candidates, compare, countLine, counts, emptyPlan,
-  isManual, previous, previousNote, ranked, safetyFirst, tiedOut, top3, type Plan, type Round, type State,
+  isManual, jpDate, planLine, previous, previousNote, ranked, safetyFirst, tiedOut, top3, type Plan, type Round, type State,
 } from './logic';
 
 type OnPlan = (id: string, patch: Partial<Plan>) => void;
@@ -49,7 +49,7 @@ export function TopList({ round, prev, onPlan }: { round: Round; prev?: Round; o
                 </div>
               ) : null}
               <p className={`plan-text ${onPlan ? 'print-only' : ''}`}>
-                担当:{p.owner || '未定'}／期限:{p.due || '未定'}
+                {planLine(p)}
                 {p.value ? `／いまの値 ${p.value}` : ''}{p.memo ? `／メモ ${p.memo}` : ''}
               </p>
             </div>
@@ -66,7 +66,9 @@ export default function Report({ state, onPlan }: { state: State; onPlan?: OnPla
   const none = counts(r).none;
   const safety = safetyFirst(r);
   const tied = tiedOut(r);
-  const changes = prev ? compare(prev, r) : [];
+  // 戻った項目を先に、次に進んだ項目
+  const kinds = ['worse', 'better', 'other'];
+  const changes = prev ? compare(prev, r).sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind)) : [];
   const topIds = new Set(top3(r).map((i) => i.id));
   const order = new Map(ranked(r).map((i, n) => [i.id, n]));
   const rest = ALL_ITEMS.filter((i) => ['no', 'part', 'unknown'].includes(r.answers[i.id]) && !topIds.has(i.id) && !safety.some((s) => s.id === i.id))
@@ -74,19 +76,32 @@ export default function Report({ state, onPlan }: { state: State; onPlan?: OnPla
   return (
     <div className="report">
       {none > 0 && answeredCount(r) > 0 && <p className="partial">途中の点検(未回答 {none})</p>}
-      <h3 className="report-title">リハ部門の点検<span>点検日 {r.date || '未入力'}</span></h3>
+      <h3 className="report-title">リハ部門の点検<span>点検日 {jpDate(r.date) || '未入力'}</span></h3>
+      {(state.org || state.by) && <p className="report-by">{state.org}{state.by && <span>点検した人 {state.by}</span>}</p>}
       <p className="meta">{countLine(r)}</p>
 
       {safety.length > 0 && (
         <>
           <h4>先に確かめる(安全)</h4>
           <ul className="rows">
-            {safety.map((i) => (
-              <li key={i.id}>
-                <span className="tag tag-worse">{ANSWER_LABEL[r.answers[i.id]]}</span>
-                <span className="min-w-0">{i.q}<span className="meta area">次の一歩:{i.next}／相談先:{i.who}</span></span>
-              </li>
-            ))}
+            {safety.map((i) => {
+              const p = r.plans[i.id] ?? emptyPlan();
+              return (
+                <li key={i.id}>
+                  <span className="tag tag-worse">{ANSWER_LABEL[r.answers[i.id]]}</span>
+                  <div className="min-w-0">
+                    {i.q}<span className="meta area">次の一歩:{i.next}／相談先:{i.who}</span>
+                    {!topIds.has(i.id) && onPlan && (
+                      <div className="plan no-print">
+                        <label>担当<input className="field" maxLength={500} value={p.owner} onChange={(e) => onPlan(i.id, { owner: e.target.value })} /></label>
+                        <label>期限<input className="field" type="date" value={p.due} onChange={(e) => onPlan(i.id, { due: e.target.value })} /></label>
+                      </div>
+                    )}
+                    {!topIds.has(i.id) && <span className={`plan-text ${onPlan ? 'print-only' : ''}`}>{planLine(p)}</span>}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
@@ -97,7 +112,7 @@ export default function Report({ state, onPlan }: { state: State; onPlan?: OnPla
 
       {prev && answeredCount(r) > 0 && (
         <>
-          <h4>前回({prev.date})との比較</h4>
+          <h4>前回({jpDate(prev.date)})との比較</h4>
           <p className="meta">
             進んだ {changes.filter((c) => c.kind === 'better').length}／戻った {changes.filter((c) => c.kind === 'worse').length}／ほかの変化 {changes.filter((c) => c.kind === 'other').length}
             {none > 0 && `／今回はまだ ${none} 項目が未回答`}

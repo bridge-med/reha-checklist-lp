@@ -283,7 +283,13 @@ export default function Checkup() {
                 </select>
               </label>
             )}
-            {!past && <label className="meta date">点検日<input type="date" className="field" value={r.date} onChange={(e) => update((s) => ({ ...s, current: { ...s.current, date: e.target.value } }))} /></label>}
+            {!past && (
+              <div className="heading">
+                <label className="meta date">点検日<input type="date" className="field" value={r.date} onChange={(e) => update((s) => ({ ...s, current: { ...s.current, date: e.target.value } }))} /></label>
+                <label className="meta date">施設・部門(任意)<input className="field" maxLength={60} value={state.org ?? ''} onChange={(e) => update((s) => ({ ...s, org: e.target.value || undefined }))} /></label>
+                <label className="meta date">点検した人(任意)<input className="field" maxLength={40} value={state.by ?? ''} onChange={(e) => update((s) => ({ ...s, by: e.target.value || undefined }))} /></label>
+              </div>
+            )}
             <div className="actions">
               <button type="button" className="btn btn-main" disabled={!shownDone} onClick={() => window.print()}>印刷する</button>
               <button type="button" className="btn" disabled={!shownDone} onClick={copy}>文章をコピー</button>

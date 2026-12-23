@@ -29,7 +29,7 @@ test('次の点検に引き継ぐのは担当だけ。取り消すと元に戻�
   const n = L.startNextRound(s, '2026-12-22');
   assert.equal(n.history[0].date, '2026-10-01');
   assert.deepEqual(n.current, { date: '', answers: {}, ratings: {}, plans: { 'slot-1': { owner: 'A', due: '', value: '', memo: '' } } });
-  assert.equal(L.previousNote(n.history[0], 'slot-1'), 'いまの値 12／期限 2026-11-01／メモ m');
+  assert.equal(L.previousNote(n.history[0], 'slot-1'), 'いまの値 12／期限 2026/11/1(日)／メモ m');
   assert.deepEqual(L.undoNextRound(n).current, s.current);
   n.current.answers['slot-1'] = 'yes';
   assert.equal(L.undoNextRound(n), n);
@@ -100,4 +100,19 @@ test('文章は上位の次の一歩と前回からの変化を含む', () => {
   s.history = [{ ...L.emptyRound(), date: '2026-10-01', answers: { 'slot-1': 'no' } }];
   const t = L.toText(s);
   assert.ok(t.includes('次の一歩') && t.includes('できていない → できている') && t.includes('判定するものではありません'));
+});
+
+test('施設・部門と点検した人は報告に載り、前の形のデータも読める。安全の項目にも担当と期限が付く', () => {
+  const old = L.parseState(JSON.stringify({ version: 1, history: [], current: { date: '2026-12-22', answers: { 'safety-1': 'no', 'slot-1': 'yes' } } }));
+  assert.equal('org' in old || 'by' in old, false);
+  assert.doesNotMatch(L.toText(old), /施設・部門|点検した人/);
+  const s = { ...old, org: '架空まち整形外科 リハ科', by: '架空 花子' };
+  s.current.plans['safety-1'] = { owner: '看護師長', due: '2027-01-15', value: '', memo: '' };
+  const text = L.toText(L.parseState(JSON.stringify(s)));
+  assert.match(text, /リハ部門の点検\(点検日 2026\/12\/22\(火\)\)\n施設・部門:架空まち整形外科 リハ科\n点検した人:架空 花子/);
+  assert.match(text, /■ 先に確かめる\(安全\)\n・急変.+担当:看護師長／期限:2027\/1\/15\(金\)/);
+  const [head, first] = L.toCSV(s).replace('\ufeff', '').split('\r\n');
+  assert.match(head, /"施設・部門","点検した人"$/);
+  assert.match(first, /"架空まち整形外科 リハ科","架空 花子"$/);
+  assert.equal(L.startNextRound(s, '2026-12-22').org, '架空まち整形外科 リハ科');
 });

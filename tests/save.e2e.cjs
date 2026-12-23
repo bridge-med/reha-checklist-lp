@@ -126,6 +126,26 @@ const text = (page) => page.locator('#check').innerText();
   });
 
   // PDF を作れるのは Chromium だけ
+  await run('渡す紙に、施設・部門と点検した人、安全の項目の担当と期限が出て、次に開いても残る', async () => {
+    const page = await open();
+    const next = page.getByRole('button', { name: /安全/ }).first();
+    await next.click();
+    await answer(page, 'safety-1');
+    await page.getByRole('button', { name: /3 まとめ/ }).click();
+    await page.getByLabel('施設・部門(任意)').fill('架空まち整形外科 リハ科');
+    await page.getByLabel('点検した人(任意)').fill('架空 花子');
+    await page.getByLabel('担当').first().fill('看護師長');
+    await page.getByLabel('期限').first().fill('2027-01-15');
+    await page.reload();
+    await page.getByRole('button', { name: /3 まとめ/ }).click();
+    assert.equal(await page.getByLabel('点検した人(任意)').inputValue(), '架空 花子');
+    await page.emulateMedia({ media: 'print' });
+    const paper = (await page.locator('.report:visible').allInnerTexts()).join('\n');
+    assert.match(paper, /架空まち整形外科 リハ科/);
+    assert.match(paper, /点検した人 架空 花子/);
+    assert.match(paper, /担当:看護師長／期限:2027\/1\/15\(金\)/);
+  });
+
   if (BROWSER === 'chromium') await run('33項目に混ぜて答えた結果と担当・期限が、A4 1枚に印刷できる', async () => {
     const page = await open();
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'checkup', 'items.ts'), 'utf8');
