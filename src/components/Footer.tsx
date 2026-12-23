@@ -57,10 +57,7 @@ export default function Footer() {
             </a>
           </div>
         </div>
-        <div className="meta mt-8 max-w-2xl border-t border-line pt-5">
-          リハ部門の数字整理・KPI ダッシュボード設計・AI / スプレッドシートを使った業務改善などについて、個別相談も準備中です。気になる方は note や X でお声がけください。
-        </div>
-        <div className="meta mt-3">
+        <div className="meta mt-8 border-t border-line pt-5">
           © 2026 {config.brand.name}｜{config.brand.tagline}. 配布物の内容のコピーや再配布はお控えください。
         </div>
       </div>

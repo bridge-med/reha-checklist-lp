@@ -125,7 +125,6 @@ const text = (page) => page.locator('#check').innerText();
     assert.equal(await page.locator('a[href*="reha-checklist-privacy"]').count(), 0);
   });
 
-  // PDF を作れるのは Chromium だけ
   await run('渡す紙に、施設・部門と点検した人、安全の項目の担当と期限が出て、次に開いても残る', async () => {
     const page = await open();
     const next = page.getByRole('button', { name: /安全/ }).first();
@@ -146,6 +145,18 @@ const text = (page) => page.locator('#check').innerText();
     assert.match(paper, /担当:看護師長／期限:2027\/1\/15\(金\)/);
   });
 
+  await run('受付を止めている相談・業務改善の受託へは、誘わない', async () => {
+    const page = await open();
+    const all = await page.locator('body').innerText();
+    assert.doesNotMatch(all, /個別相談|お声がけ|受託|ご依頼|ご相談/);
+    // フッターの最後の行は、著作の一文だけ。上の連絡先とは線で区切る
+    const last = page.locator('footer .wrap > div').last();
+    assert.match(await last.innerText(), /^© 2026 /);
+    assert.equal(await page.locator('footer .wrap > div').count(), 2);
+    assert.equal(await last.evaluate((e) => getComputedStyle(e).borderTopWidth), '1px');
+  });
+
+  // PDF を作れるのは Chromium だけ
   if (BROWSER === 'chromium') await run('33項目に混ぜて答えた結果と担当・期限が、A4 1枚に印刷できる', async () => {
     const page = await open();
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'checkup', 'items.ts'), 'utf8');
