@@ -333,7 +333,7 @@ export default function Checkup() {
       {retried === '保存しました' && !saveError && !conflict && <p className="status no-print" role="status">{retried}</p>}
 
       <div className="data no-print">
-        <p className="note">回答はこのブラウザの中にだけ保存し、送信しません。患者さんの氏名などの個人情報は書かないでください。端末を変えるときやブラウザのデータを消す前は、ファイルに書き出してください。</p>
+        <p className="note">回答はこのブラウザの中にだけ保存し、送信しません。患者さんの氏名などの個人情報は書かないでください。iPhone・iPad・Mac の Safari では、7日ほど開かないと、記録が自動で消えることがあります。間が空くとき、端末を変えるとき、ブラウザのデータを消す前は、ファイルに書き出しておいてください。</p>
         <div className="actions">
           <button type="button" className="btn" disabled={!done && !state.history.length} onClick={() => download(`reha-checklist-${today()}.json`, JSON.stringify(state, null, 2), 'application/json')}>ファイルに書き出す</button>
           <button type="button" className="btn" onClick={() => file.current?.click()}>ファイルから読み込む</button>
