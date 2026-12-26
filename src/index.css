@@ -3,34 +3,124 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-  body {
-    font-feature-settings: "palt" 1;
-  }
-  ::selection {
-    background-color: theme('colors.med.500');
-    color: white;
+  :root { color-scheme: light; }
+  html { scroll-behavior: smooth; }
+  body { @apply bg-white font-jp text-[15px] leading-[1.8] text-ink antialiased; }
+  :focus-visible { outline: 3px solid theme('colors.accent.DEFAULT'); outline-offset: 2px; }
+  [tabindex='-1']:focus { outline: none; }
+  h1, h2, h3, h4 { word-break: auto-phrase; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
   }
 }
 
 @layer components {
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-med-500 px-7 py-3.5 text-sm font-semibold text-white shadow-soft transition-all hover:bg-med-600 hover:-translate-y-0.5;
-  }
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink-line bg-paper px-6 py-3 text-sm font-semibold text-ink-soft transition-all hover:border-med-500 hover:text-med-600;
-  }
-  .section {
-    @apply px-6 sm:px-8 py-20 md:py-28;
-  }
-  .section-inner {
-    @apply mx-auto max-w-site;
-  }
-  .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-med-600;
-  }
+  .wrap { @apply mx-auto w-full max-w-[960px] px-4 sm:px-6; }
+  .h2 { @apply text-xl font-bold leading-snug sm:text-2xl; }
+  .h3 { @apply mt-6 text-lg font-bold; }
+  .meta { @apply text-[13px] leading-[1.7] text-sub; }
+  .note { @apply mt-3 max-w-2xl text-sm text-sub; }
+  .tap { @apply inline-flex min-h-[44px] items-center; }
+  .actions { @apply mt-4 flex flex-wrap gap-2; }
+  .btn { @apply inline-flex min-h-[44px] items-center justify-center rounded border border-edge bg-white px-4 py-2 text-sm font-bold text-ink hover:border-accent disabled:cursor-default disabled:opacity-50 disabled:hover:border-edge; }
+  .btn-main { @apply border-accent bg-accent text-white hover:bg-accent-dark disabled:hover:border-accent disabled:hover:bg-accent; }
+  .field { @apply min-h-[44px] w-full min-w-0 rounded border border-edge bg-white px-3 text-base text-ink; }
+
+  .steps { @apply mt-4 grid grid-cols-3 border-b border-line; }
+  .steps button { @apply min-h-[48px] border-b-[3px] border-transparent text-sm font-bold text-sub; }
+  .steps button[aria-current] { @apply border-accent text-ink; }
+  .areas { @apply mt-4 flex flex-wrap gap-2; }
+  .areas button { @apply inline-flex min-h-[44px] items-center gap-2 rounded border border-line px-3 text-[13px]; }
+  .areas button span { @apply tabular-nums text-sub; }
+  .areas button[aria-current] { @apply border-accent bg-wash font-bold; }
+
+  .q { @apply min-w-0 border-b border-line py-5; }
+  .q legend { @apply font-bold; }
+  .q legend.meta { @apply mt-2 font-normal; }
+  .choice { @apply mt-2 grid gap-1.5; }
+  .choice.five { @apply grid-cols-3 sm:grid-cols-5; }
+  .choice.three { @apply max-w-md grid-cols-3; }
+  .choice label { @apply relative flex cursor-pointer; }
+  .choice input { @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0; }
+  .choice span { @apply flex min-h-[44px] w-full items-center justify-center rounded border border-edge px-1 text-center text-[13px] leading-tight; }
+  .choice input:checked + span { @apply border-accent bg-accent font-bold text-white; }
+  .choice input:focus-visible + span { outline: 3px solid theme('colors.accent.DEFAULT'); outline-offset: 2px; }
+
+  .now { @apply sticky top-0 z-10 mt-4 border-y border-line bg-wash px-3 py-2 text-[13px]; }
+  .now span { @apply block truncate; }
+  /* 固定の欄の下にフォーカスが隠れないように */
+  .q input, .q button, .q summary { scroll-margin-top: 10rem; scroll-margin-bottom: 1rem; }
+  .undo { @apply inline-flex min-h-[44px] items-center text-[13px] text-sub underline underline-offset-4; }
+  .half { @apply mt-2 text-sm font-bold text-warn; }
+  .partial { @apply mb-1 text-sm font-bold text-warn; }
+
+  .sheet { @apply mt-5 min-w-0 self-start rounded border border-edge p-4 sm:p-6; }
+  .report h4 { @apply mb-2 mt-6 border-b-2 border-ink pb-1 font-bold; }
+  .report-title { @apply flex flex-wrap items-baseline justify-between gap-x-4 text-xl font-bold; }
+  .report-title span { @apply text-[13px] font-normal text-sub; }
+  .top-list { @apply grid; }
+  .top-list > li { @apply flex gap-3 border-b border-line py-3 last:border-b-0; }
+  .rank { @apply w-5 flex-none text-2xl font-bold leading-none text-accent; }
+  .facts { @apply mt-1 grid grid-cols-1 gap-x-3 text-sm sm:grid-cols-[minmax(0,min(9em,35%))_minmax(0,1fr)]; }
+  .facts dt { @apply text-sub; }
+  .facts dd { @apply mb-1 sm:mb-0; }
+  .plan { @apply mt-3 grid gap-2 sm:grid-cols-2; }
+  .plan label, .date { @apply flex min-w-0 flex-col; }
+  .date { @apply mt-3 max-w-[14rem]; }
+  .plan-text { @apply mt-1 text-sm; }
+  .rows .plan-text { display: block; }
+  .heading { @apply mb-3 grid gap-3 sm:grid-cols-3; }
+  .report-by { @apply flex flex-wrap gap-x-6 text-sm; }
+  .rows li { @apply flex gap-3 border-b border-line py-2 text-sm; }
+  .tag { @apply h-fit w-[6.5em] flex-none rounded border border-edge text-center text-xs leading-6; }
+  .tag-better { @apply border-accent bg-accent text-white; }
+  .tag-worse { @apply border-warn text-warn; }
+  .rows .area { display: block; }
+  .scroll-x { @apply overflow-x-auto; }
+  .report table { @apply mb-3 w-full border-collapse text-[13px]; }
+  .report th, .report td { @apply border border-line px-1.5 py-1 text-center; }
+  .report th[scope='row'] { @apply text-left font-normal; }
+  .report thead th { @apply whitespace-nowrap text-xs; }
+
+  .next { @apply mt-6; }
+  .data { @apply mt-10 border-t border-line pt-2; }
+  .status { @apply mt-2 min-h-[1.5em] text-sm font-bold; }
+  .alert { @apply mt-4 rounded border-2 border-warn p-3 text-sm; }
+  /* 保存できないことは、どこを操作していても見えるようにする */
+  .savebar { @apply sticky bottom-0 z-20 mt-4 max-h-[50vh] overflow-y-auto rounded border-2 border-warn bg-white p-3 text-sm; }
+  .savebar .actions { @apply mt-2; }
+  .savebar .btn { @apply px-3; }
+  :root:has(.savebar) { scroll-padding-bottom: 14rem; }
+}
+
+.print-only { display: none; }
+
+@media print {
+  @page { size: A4; margin: 11mm 12mm; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  body { font-size: 10pt; line-height: 1.55; }
+  .wrap { max-width: none; padding: 0; }
+  .report .meta, .report .facts, .report .rows li, .report .plan-text { font-size: 9pt; line-height: 1.5; }
+  .facts { grid-template-columns: 7.5em 1fr; }
+  .facts dd { margin: 0; }
+  .rows li { padding: 1.5pt 0; }
+  .rows .area { display: inline; margin-left: 6pt; }
+  .report .rows .plan-text { display: inline !important; margin: 0 0 0 6pt; font-weight: 700; }
+  .report-by { font-size: 9pt; }
+  .tag { width: 7.5em; padding: 0 2pt; line-height: 1.5; }
+  .rows-rest { columns: 2; column-gap: 7mm; }
+  .report .rows-rest li { gap: 5pt; padding: 1pt 0; font-size: 8.5pt; line-height: 1.3; }
+  .rows-rest .tag { width: 7.4em; white-space: nowrap; font-size: 8pt; }
+  .top-list > li { padding: 3pt 0; }
+  .rank { font-size: 14pt; }
+  .report-title { font-size: 13pt; }
+  .report .meta.mt-4 { margin-top: 4pt; }
+  .report table { font-size: 8.5pt; line-height: 1.3; margin-bottom: 4pt; }
+  .report th, .report td { padding: 0 3pt; }
+  .report thead th { font-size: 8pt; }
+  .top-list > li, .rows li, .report tr { break-inside: avoid; }
+  .report h4 { break-after: avoid; margin-top: 6pt; margin-bottom: 2pt; }
+  .tag-better { background: none; color: inherit; font-weight: 700; }
+  #check { padding: 0; }
 }

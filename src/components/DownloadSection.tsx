@@ -1,98 +1,44 @@
-import { motion } from 'framer-motion';
-import { ArrowRight, FileText, Table2 } from 'lucide-react';
 import { config } from '../config';
+
+const sheets = ['KPI チェックリスト', '日別 KPI 入力シート', '週次サマリー', '改善アクションリスト', '朝礼用ミニダッシュボード', 'KPI 定義集'];
+
+const kpis = [
+  '新患数', 'リハ処方数', '初回リハ実施数', '新患→初回リハ移行率', '継続率', 'キャンセル数', 'キャンセル率', '当日埋め戻し率', '実施単位数',
+  'PT 別実施単位数', '予約枠稼働率', '空き枠数', 'PT 1 人あたり単位数', '計画書件数', '物療→運動器リハ転換数', '運動器リハ終了後の物療継続数',
+  '150日上限に近い患者数', '終了患者数',
+];
 
 export default function DownloadSection() {
   return (
-    <section id="download" className="section bg-med-700 text-white relative overflow-hidden">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-50"
-        style={{
-          background:
-            'radial-gradient(50% 60% at 70% 0%, rgba(82,178,178,0.18) 0%, transparent 70%)',
-        }}
-      />
-      {/* 上端の流線装飾 (mix-blend で med-700 の上にうっすら) */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute top-0 left-0 right-0 h-40 opacity-20"
-        style={{
-          backgroundImage: 'url(patterns/curves.jpg)',
-          backgroundSize: 'cover',
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'top center',
-          mixBlendMode: 'screen',
-        }}
-      />
-      <div className="section-inner relative">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.5 }}
-          className="max-w-3xl"
-        >
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-200 mb-5">
-            Download
-          </div>
-          <h2 className="text-[22px] sm:text-2xl md:text-4xl font-bold tracking-tight leading-snug">
-            まずは、リハ部門の数字を
-            <br />
-            <span className="text-teal-200">"見える化"する</span>
-            ところから始めてみませんか？
-          </h2>
-          <p className="mt-5 text-sm sm:text-base md:text-lg leading-relaxed text-med-100">
-            PDF とスプレッドシート雛形を、お手元のメールにお送りします。
-            自院に合わせて調整して、まず1週間だけ試してみてください。
-          </p>
-
-          <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
-            <a
-              href={config.cta.formUrl}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-4 text-sm font-semibold text-med-700 shadow-soft transition-all hover:-translate-y-0.5"
-            >
-              {config.cta.secondaryLabel}
-              <ArrowRight size={16} strokeWidth={2.4} />
-            </a>
-            <span className="text-xs sm:text-sm text-med-100">
-              所要時間 1 分（メールアドレスのみ）
-            </span>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
-            <div className="rounded-card border border-white/15 bg-white/5 backdrop-blur p-5">
-              <div className="flex items-center gap-2 text-teal-200 text-xs font-semibold tracking-wider uppercase mb-2">
-                <FileText size={14} strokeWidth={2.2} />
-                PDF
-              </div>
-              <div className="font-bold text-white">
-                チェックリスト本編
-              </div>
-              <div className="text-sm text-med-100 mt-1">
-                A4 PDF / 解説と書き込み欄
-              </div>
-            </div>
-            <div className="rounded-card border border-white/15 bg-white/5 backdrop-blur p-5">
-              <div className="flex items-center gap-2 text-teal-200 text-xs font-semibold tracking-wider uppercase mb-2">
-                <Table2 size={14} strokeWidth={2.2} />
-                Sheet
-              </div>
-              <div className="font-bold text-white">
-                Google スプレッドシート雛形
-              </div>
-              <div className="text-sm text-med-100 mt-1">
-                7 シート / コピーで即利用
-              </div>
-            </div>
-          </div>
-
-          <p className="mt-10 text-xs leading-relaxed text-med-200 max-w-xl">
-            ※ 本書は、リハ部門の運営状況の把握を補助する資料です。診療報酬上の判断や算定要件の充足については、各クリニックの責任のもと、公式情報および所管行政・関係機関のガイダンスに基づいてご判断ください。
-            <br />
-            ※ メールアドレスは配信用途のみで使用します。第三者提供はしません。
-          </p>
-        </motion.div>
+    <section id="download" aria-labelledby="download-h" className="no-print border-t border-line bg-wash">
+      <div className="wrap py-12">
+        <h2 id="download-h" className="h2">{config.product.title}</h2>
+        <p className="mt-3 max-w-2xl">
+          数字を日々記録するための、PDF と Google スプレッドシート雛形を無料で配布しています。上の点検とは別の資料です。
+        </p>
+        <dl className="facts mt-5 max-w-2xl">
+          <dt>PDF</dt><dd>チェックリスト本編(A4・21ページ、KPI の解説と確認欄)</dd>
+          <dt>スプレッドシート</dt><dd>{sheets.join('、')}など、全7シート</dd>
+          <dt>受け取り方</dt>
+          <dd>
+            Google フォームを送信すると、次の画面に PDF とスプレッドシート雛形のリンクが出ます。メールを待たず、その画面で開いて保存してください。
+            フォームでは、お名前・メールアドレス・所属と職種の入力が必須です。
+          </dd>
+          <dt>開くとき</dt>
+          <dd>PDF はそのまま開けます。スプレッドシートを自分の Google ドライブにコピーするには、Google アカウントのログインが必要です。</dd>
+        </dl>
+        <details className="mt-4 max-w-2xl">
+          <summary className="tap cursor-pointer underline underline-offset-4">扱う KPI 18個を見る</summary>
+          <p className="meta">{kpis.join('、')}</p>
+        </details>
+        <div className="actions">
+          <a href={config.cta.formUrl} className="btn btn-main">{config.cta.primaryLabel}</a>
+        </div>
+        <p className="meta mt-6 max-w-2xl">
+          ※ 本書は、リハ部門の運営状況の把握を補助する資料です。診療報酬上の判断や算定要件の充足については、各クリニックの責任のもと、公式情報および所管行政・関係機関のガイダンスに基づいてご判断ください。
+          <br />
+          ※ メールアドレスは配信用途のみで使用します。第三者提供はしません。
+        </p>
       </div>
     </section>
   );

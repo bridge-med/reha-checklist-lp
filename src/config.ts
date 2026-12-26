@@ -1,8 +1,8 @@
 /**
  * LP 内のリンクとブランド情報の一元管理。
  *
- * - 配布の Google フォーム URL が確定したら、cta.formUrl を差し替える。
- *   現状は #download にスクロールするだけ。
+ * - 配布の Google フォーム URL は cta.formUrl。資料のリンクは送信直後の画面(フォームの確認メッセージ)に出る。
+ *   メールでも届くかはフォーム側の設定しだいなので、ページには書かない。
  * - メールや note 等の URL は brand 配下を変更すれば他箇所にも反映される。
  */
 
@@ -19,8 +19,6 @@ export const config = {
   },
   product: {
     title: 'リハ部門の数字が見えない時に見るチェックリスト',
-    subtitle: '整形外科クリニック向け 外来リハ KPI 見える化スターターキット',
-    teaser: 'PDF・スプレッドシート雛形つき',
   },
   cta: {
     /**
@@ -29,8 +27,6 @@ export const config = {
      */
     formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScYUgG_gRt3Y3slGhFD7R2HeJ9pBl1umptI4sk4h1AWOEmgJw/viewform',
     primaryLabel: '無料チェックリストを受け取る',
-    secondaryLabel: 'PDF・スプレッドシートを無料で受け取る',
-    headerLabel: '無料で受け取る',
   },
 } as const;
 
